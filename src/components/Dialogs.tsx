@@ -4,6 +4,7 @@ import { ask, open as openDialog } from "@tauri-apps/plugin-dialog";
 import { api, connectErrorText, errorText } from "../api";
 import { useStore } from "../store";
 import type { ConnectionConfig, McpInfo, TableStructure } from "../types";
+import { parseConnectionUrl } from "../connUrl";
 import { PREF_DEFS, Prefs } from "../prefs";
 import "../nav.css";
 
@@ -118,10 +119,27 @@ export function ConnectionDialog({ initial }: { initial: ConnectionConfig | "new
       : initial,
   );
   const [password, setPassword] = useState("");
+  const [url, setUrl] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string; detail?: string } | null>(null);
   const [busy, setBusy] = useState<"test" | "save" | "connect" | null>(null);
   const up = (p: Partial<ConnectionConfig>) => { setC((x) => ({ ...x, ...p })); setMsg(null); };
   const close = () => set({ editingConnection: null });
+
+  /** Fills the form from a pasted URL; the password goes to the Keychain field, never into the config. */
+  const fromUrl = (value: string) => {
+    setUrl(value);
+    if (!value.trim()) return setMsg(null);
+    const r = parseConnectionUrl(value);
+    if ("error" in r) return setMsg({ ok: false, text: r.error });
+    up(r.fields);
+    setPassword(r.password);
+  };
+  /** A URL that did not parse must not save or test the defaults underneath it. */
+  const urlInvalid = () => {
+    const r = url.trim() ? parseConnectionUrl(url) : null;
+    if (r && "error" in r) { setMsg({ ok: false, text: r.error }); return true; }
+    return false;
+  };
 
   const setKind = (kind: ConnectionConfig["kind"]) => {
     if (kind === c.kind) return;
@@ -134,7 +152,7 @@ export function ConnectionDialog({ initial }: { initial: ConnectionConfig | "new
   };
 
   const test = async () => {
-    if (busy) return;
+    if (busy || urlInvalid()) return;
     const invalid = validate(c);
     if (invalid) return setMsg({ ok: false, text: invalid });
     setBusy("test");
@@ -149,7 +167,7 @@ export function ConnectionDialog({ initial }: { initial: ConnectionConfig | "new
 
   /** Saves, and with `connect` stays open until connected so a failure shows here, not in a toast. */
   const save = async (connect: boolean) => {
-    if (busy) return;
+    if (busy || urlInvalid()) return;
     const invalid = validate(c);
     if (invalid) return setMsg({ ok: false, text: invalid });
     setBusy(connect ? "connect" : "save");
@@ -188,6 +206,13 @@ export function ConnectionDialog({ initial }: { initial: ConnectionConfig | "new
   return (
     <Modal title={isNew && !c.id ? "New connection" : `Edit ${c.name}`} onClose={close} onSubmit={() => save(true)} width={500}>
       <div className="form">
+        {isNew && !c.id && (
+          <>
+            <label htmlFor="conn-url">URL</label>
+            <input id="conn-url" {...text} className="field mono" value={url} onChange={(e) => fromUrl(e.target.value)}
+              placeholder="postgres://user:password@host:5432/db" title="Paste a postgres://, mysql:// or sqlite:// URL to fill in the fields below" />
+          </>
+        )}
         <label>Type</label>
         <div className="segmented" style={{ justifySelf: "start" }}>
           {(["postgres", "mysql", "sqlite"] as const).map((k) => (
