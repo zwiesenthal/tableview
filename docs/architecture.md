@@ -116,7 +116,7 @@ Read-only enforcement, in layers:
 ## UI
 
 - Overlay title bar with the traffic lights over a vibrancy sidebar.
-- Welcome screen: saved connections with search, right-click Connect / Edit / Delete, and the connection form (Test, Save, Connect).
+- Welcome screen: saved connections with search, right-click Connect / Edit / Delete, and the connection form (Test, Save, Connect). A new connection can be filled from a pasted postgres://, mysql:// or sqlite:// URL (`connUrl.ts`); its password goes to the Keychain field, never into the config.
 - Sidebar: connection badge in the env color, table search, schema tree.
 - Tabs, which can be pinned (pinned tabs reopen on connect) and renamed.
   - Table tab: Data and Structure views, filters (⌘F), sorting, paging, inline edits with pending-change highlight, review and commit (⌘S).
